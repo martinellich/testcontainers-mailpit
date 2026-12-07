@@ -10,6 +10,9 @@ jobs:
     build:
         runs-on: ubuntu-latest
 
+        permissions:
+            contents: write
+
         steps:
             -   uses: actions/checkout@v7
 
@@ -38,3 +41,16 @@ jobs:
                     MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME }}
                     MAVEN_PASSWORD: ${{ secrets.MAVEN_PASSWORD }}
                     MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+
+            -   name: Create GitHub Release
+                env:
+                    GH_TOKEN: ${{ github.token }}
+                run: |
+                    VERSION=$(./mvnw help:evaluate -Dexpression=project.version -q -DforceStdout)
+                    if [[ "$VERSION" == *-SNAPSHOT ]]; then
+                        echo "Snapshot version $VERSION, skipping release"
+                    elif gh release view "$VERSION" > /dev/null 2>&1; then
+                        echo "Release $VERSION already exists, skipping"
+                    else
+                        gh release create "$VERSION" --target "$GITHUB_SHA" --title "$VERSION" --generate-notes
+                    fi
